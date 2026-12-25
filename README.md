@@ -1,0 +1,89 @@
+# Krikbuzz Live
+
+Live cricket match centre with a continuous demo simulator.
+
+## Run locally
+
+Install Node.js 22.12 or newer and npm, then run:
+
+```sh
+npm install
+npm run dev
+```
+
+Open the Vite URL printed in the terminal, usually http://localhost:5173. The scoreboard shows the live connection status. The API listens on port 3001 by default. Keep the terminal running and use Control+C to stop it.
+
+## Database setup
+
+Install or start PostgreSQL and create a database named `krikbuzz`. Copy `.env.example` to `apps/api/.env` and update `DATABASE_URL` with your database connection details. Then run:
+
+```sh
+npm run db:generate
+npm run db:migrate
+npm run dev
+```
+
+The demo generates a delivery every three seconds. Without `DATABASE_URL`, deliveries are held in memory and reset when the API restarts. With PostgreSQL configured and migrated, deliveries persist across restarts. Each pair of simulated innings represents another T20 demo match.
+
+The initial migration creates the match, ball, prediction and chat tables. Leaderboard points are calculated from persisted predictions and deliveries when requested.
+
+### Persistence verification
+
+The optional verification script requires an empty, dedicated PostgreSQL database named `krikbuzz_persistence_test` with migrations applied. Set `PERSISTENCE_TEST_DATABASE_URL` to its connection URL and run `node scripts/verify-persistence.mjs`. The script writes test records and restarts the API. It checks restored deliveries, chat, predictions and leaderboard points.
+
+## Live feed
+
+- `GET /api/health`
+- `GET /api/matches`
+- `GET /api/matches/demo` returns the scoreboard and latest sequence.
+- `GET /api/matches/demo/balls?since=0` returns deliveries after the supplied sequence.
+- Connect to `/ws?matchId=demo&since=0` for ordered replay followed by live `ball` messages. Reconnect with the last received sequence.
+
+## Predictions
+
+Fans can predict the next over using the three run buckets. Predictions lock when the over starts. Exact matches earn 10 points, adjacent buckets earn 3, and other picks earn 0. An over that never starts because the innings ends is void.
+
+The demo uses a browser-local profile. Account authentication is still pending. Predictions are held in memory unless PostgreSQL is configured. The initial migration includes the prediction table.
+
+## Fan chat
+
+The match chat broadcasts messages over the existing WebSocket connection and shows the latest 50 messages. Each demo profile can submit up to five messages per ten seconds. Messages are kept in memory unless PostgreSQL is configured.
+
+Local word filtering works without a key. To enable Gemini moderation, set `GEMINI_API_KEY` in `apps/api/.env` and optionally set `GEMINI_MODEL` to a model available to your account. The message and display name are sent to Gemini for moderation. If the provider is unavailable, the message is not published.
+
+If using PostgreSQL, regenerate the client and run a Prisma migration after schema changes.
+
+## Match assistant
+
+Each delivery has a factual commentary line. When Gemini is configured, it selects from outcome-specific phrases asynchronously. Local commentary continues while the provider is busy or unavailable. Commentary choices are cached in memory and regenerated from delivery data after restart.
+
+The Ask the Match panel answers questions from a snapshot of recorded deliveries. Supported topics include score, batting team, wickets, overs, run rate, innings totals and the latest ball. Player statistics and predictions are unavailable. Gemini can classify questions when configured, and the server formats answers from stored data. Without a key, a local classifier is used. Questions are sent to Gemini only when configured.
+
+Run `npm test -w @krikbuzz/api` to check scoring, predictions, chat, match answers and WebSocket replay. The simulator currently runs in one API process.
+
+## Workspace
+
+- `apps/web` contains the React and TypeScript client.
+- `apps/api` contains the Express server and Prisma schema.
+- `npm run build` builds the client.
+
+## Demo walkthrough
+
+1. Watch the score and ball-by-ball feed update every three seconds.
+2. Use the section links to open Ask the Match, Predictions or Fan chat.
+3. Submit an over prediction and watch the leaderboard update as overs finish.
+4. Open a second browser window to see chat messages appear in real time.
+5. Ask for the current score or a player statistic to see how the assistant handles available and missing data.
+
+## Evaluation status
+
+| Area | Status |
+| --- | --- |
+| Auth and roles | Pending. Demo profiles are browser-local. |
+| Live feed and replay | Implemented with sequenced deliveries and reconnect replay. |
+| Realtime | Single-process WebSocket hub. Redis scaling remains pending. |
+| Predictions | Locking, scoring and leaderboard implemented. |
+| Fan chat | Realtime chat, rate limit and local filtering implemented. |
+| AI features | Grounded answers and commentary implemented. Live Gemini requires a key. |
+| Engineering | Build and automated tests available. PostgreSQL requires setup. |
+| Bonus | Push notifications, offline PWA and voice input remain pending. |

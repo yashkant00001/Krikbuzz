@@ -1,0 +1,14 @@
+{
+  "name": "@krikbuzz/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy"
+  },
+  "dependencies": { "express": "^5.0.0", "ws": "^8.0.0", "@prisma/client": "^6.0.0" },
+  "devDependencies": { "prisma": "^6.0.0" }
+}

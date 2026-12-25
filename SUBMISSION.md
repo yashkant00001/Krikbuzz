@@ -1,0 +1,34 @@
+# Krikbuzz Live submission notes
+
+## Run
+
+From the repository root, run:
+
+```sh
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal. For PostgreSQL persistence, follow the database setup in README.md. Gemini is optional and requires an API key in `apps/api/.env`.
+
+## Demonstration
+
+1. Show the live scoreboard and ball-by-ball feed.
+2. Open a second browser window and observe live chat.
+3. Submit a prediction before the target over starts, then show the leaderboard after scoring.
+4. Ask for the current score and for an unavailable player statistic.
+5. Run `npm test -w @krikbuzz/api` and `npm run build`.
+
+## Verification
+
+- Automated tests cover scoring, prediction locking and scoring, chat delivery and limits, replay, and grounded answers.
+- A local test connects 50 clients and checks delivery arrival spread.
+- PostgreSQL persistence was verified with a temporary database across an API restart.
+- Gemini calls require a live key and have not been verified against a live account.
+
+## Remaining requirements
+
+- Account signup, login, server-enforced fan/admin roles and the admin-only simulate endpoint are not implemented. The demo uses browser-local profiles.
+- Redis multi-instance fan-out remains pending. The simulator runs in one API process.
+- Innings summaries, push notifications, offline PWA and voice input remain pending.
+- The default demo uses memory. Configure PostgreSQL to retain data across restarts.
