@@ -6,6 +6,7 @@ import { Predictions } from './Predictions';
 import { Chat, type ChatMessage } from './Chat';
 import { MatchAssistant } from './MatchAssistant';
 import { InningsSummary, WicketAlerts, notifyWicket } from './MatchExtras';
+import './broadcast-theme.css';
 
 type Ball = { seq: number; innings: number; over: number; runs: number; wicket: boolean; legal: boolean; commentary?: string };
 type Connection = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline';
@@ -22,6 +23,28 @@ function calculate(balls: Ball[]) {
   const wickets = current.filter(ball => ball.wicket).length;
   const legal = current.filter(ball => ball.legal).length;
   return { innings, current, runs, wickets, overs: `${Math.floor(legal / 6)}.${legal % 6}`, rate: legal ? (runs * 6 / legal).toFixed(2) : '0.00' };
+}
+
+function PitchArt() {
+  return <svg className="pitchArt" viewBox="0 0 240 190" aria-hidden="true">
+    <defs>
+      <linearGradient id="field" x1="0" x2="1" y1="0" y2="1">
+        <stop stopColor="#207d78" /><stop offset="1" stopColor="#114d55" />
+      </linearGradient>
+      <linearGradient id="strip" x1="0" x2="1">
+        <stop stopColor="#d8b47b" /><stop offset="1" stopColor="#b79460" />
+      </linearGradient>
+    </defs>
+    <g transform="rotate(-23 120 95)">
+      <ellipse cx="120" cy="95" rx="108" ry="72" fill="url(#field)" stroke="#64aaa0" strokeWidth="2" />
+      <ellipse cx="120" cy="95" rx="89" ry="58" fill="none" stroke="#83c2af" strokeOpacity=".48" />
+      <ellipse cx="120" cy="95" rx="62" ry="40" fill="none" stroke="#83c2af" strokeOpacity=".4" strokeDasharray="4 5" />
+      <path d="M35 65 Q120 101 205 65 M32 116 Q120 80 208 116" fill="none" stroke="#83c2af" strokeOpacity=".22" />
+      <rect x="105" y="50" width="30" height="90" rx="3" fill="url(#strip)" />
+      <path d="M101 59h38 M101 131h38 M109 54v10 M131 54v10 M109 126v10 M131 126v10" stroke="#f7e4b9" strokeWidth="2" />
+      <path d="M116 57v6 M120 57v6 M124 57v6 M116 127v6 M120 127v6 M124 127v6" stroke="#765b37" strokeWidth="2" strokeLinecap="round" />
+    </g>
+  </svg>;
 }
 
 function App() {
@@ -90,21 +113,26 @@ function App() {
     <a className="skipLink" href="#main">Skip to match centre</a>
     <header className="topbar">
       <div className="brand"><span className="mark" aria-hidden="true">K</span> Krikbuzz <span className="brandLive">Live</span></div>
-      <span className="headerLabel">MATCH CENTRE</span>
+      <span className="headerLabel"><span className="headerSignal" /> MATCH CENTRE</span>
     </header>
     <main id="main">
-      <div className="eyebrow"><span className="dot" /> DEMO MATCH <span className="divider">/</span> T20</div>
-      <h1>Match centre</h1>
-      <p className="intro">Follow every delivery, live.</p>
+      <div className="pageHeading">
+        <div>
+          <div className="eyebrow"><span className="dot" /> DEMO MATCH <span className="divider">/</span> T20</div>
+          <h1>Match centre</h1>
+          <p className="intro">Every delivery, score and fan moment in one place.</p>
+        </div>
+      </div>
       <nav className="sectionNav" aria-label="Match sections">
         <a href="#ask">Ask the Match</a><a href="#predictions">Predictions</a><a href="#chat">Fan chat</a>
       </nav>
       {connection === 'Reconnecting' && <p className="connectionNotice" role="status">Live connection lost. Reconnecting and recovering missed deliveries…</p>}
       {connection === 'Offline' && <p className="connectionNotice" role="status">Offline · Showing the last saved scorecard.</p>}
       <section className="scoreboard" aria-label="Live scoreboard">
+        <PitchArt />
         <div className="scoreTop"><span className="liveBadge"><span className="dot" /> {connection}</span><span>T20 · Innings {((score.innings - 1) % 2) + 1}</span></div>
         <div className="teams">
-          <div><div className="teamLabel">BATTING</div><h2>{batting}</h2></div>
+          <div className="teamIdentity"><span className="teamCrest" aria-hidden="true">{homeBatting ? 'MM' : 'DF'}</span><div><div className="teamLabel">BATTING</div><h2>{batting}</h2></div></div>
           <div className="score">{score.runs}<span>/{score.wickets}</span></div>
         </div>
         <div className="metrics"><div><span>OVERS</span><strong>{score.overs} <small>/ 20</small></strong></div><div><span>RUN RATE</span><strong>{score.rate}</strong></div><div><span>FIELDING</span><strong className="opponent">{fielding}</strong></div></div>
