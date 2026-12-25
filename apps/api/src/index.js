@@ -31,6 +31,8 @@ if (db) {
 
 const app = express();
 app.use(express.json());
+const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));
+app.use(express.static(webDist));
 app.get('/api/health', (_request, response) => response.json({ status: 'ok' }));
 app.get('/api/matches', (_request, response) => response.json({ matches: [demoMatch] }));
 app.get('/api/matches/:id', (request, response) => {

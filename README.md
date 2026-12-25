@@ -67,6 +67,12 @@ Run `npm test -w @krikbuzz/api` to check scoring, predictions, chat, match answe
 - `apps/api` contains the Express server and Prisma schema.
 - `npm run build` builds the client.
 
+## Production hosting
+
+Build with `npm ci`, `npm run db:generate` and `npm run build`, then start with `npm start`. The API serves the built client and WebSocket endpoint on the same port. Set `PORT` to the port provided by your host.
+
+The included Dockerfile also builds and runs the app. Use a long-running web service that supports WebSockets. For durable data, configure `DATABASE_URL` on the host and run `npm run db:migrate` before starting the service. Optional Gemini settings are `GEMINI_API_KEY` and `GEMINI_MODEL`.
+
 ## Demo walkthrough
 
 1. Watch the score and ball-by-ball feed update every three seconds.
