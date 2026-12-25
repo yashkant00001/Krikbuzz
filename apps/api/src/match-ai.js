@@ -68,3 +68,35 @@ export async function askMatch(question, balls) {
   }
   return answerFor(intent, balls);
 }
+
+export function completedInnings(balls) {
+  const last = balls.at(-1);
+  if (!last) return 0;
+  const score = scoreBalls(balls)[last.innings];
+  return score.legalBalls >= 120 || score.wickets >= 10 ? last.innings : last.innings - 1;
+}
+
+export async function inningsSummary(balls, innings) {
+  const deliveries = balls.filter(ball => ball.innings === innings);
+  if (!deliveries.length || innings > completedInnings(balls)) return null;
+  const score = scoreBalls(deliveries)[innings];
+  const overs = new Map();
+  for (const ball of deliveries) overs.set(ball.over, (overs.get(ball.over) ?? 0) + ball.runs);
+  const best = [...overs.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const team = innings % 2 ? demoMatch.homeTeam : demoMatch.awayTeam;
+  let highlights = [
+    `${team} finished on ${score.runs}/${score.wickets} after ${score.overs} overs.`,
+    `The highest-scoring over was over ${best[0] + 1}, with ${best[1]} runs.`,
+    `The innings included ${deliveries.filter(b => b.legal && (b.runs === 4 || b.runs === 6)).length} boundaries and ${score.wickets} wickets.`
+  ];
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const order = await geminiText('Rank these three factual cricket highlights by interest. Reply only with a JSON array containing indices 0, 1, 2 exactly once. Highlights: ' + JSON.stringify(highlights));
+      const indices = JSON.parse(order);
+      if (Array.isArray(indices) && indices.length === 3 && new Set(indices).size === 3 && indices.every(n => Number.isInteger(n) && n >= 0 && n <= 2)) {
+        highlights = indices.map(n => highlights[n]);
+      }
+    } catch { /* Keep the factual local summary. */ }
+  }
+  return { innings, team, highlights };
+}

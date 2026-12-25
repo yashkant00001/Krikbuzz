@@ -29,6 +29,7 @@ Open the Vite URL shown in the terminal. For PostgreSQL persistence, follow the 
 ## Remaining requirements
 
 - Account signup, login, server-enforced fan/admin roles and the admin-only simulate endpoint are not implemented. The demo uses browser-local profiles.
-- Redis multi-instance fan-out remains pending. The simulator runs in one API process.
-- Innings summaries, push notifications, offline PWA and voice input remain pending.
+- Redis fan-out is implemented and verified with two local API instances. Hosted Redis and PostgreSQL still require configuration.
+- Innings summaries, an offline scorecard and voice input are implemented.
+- Wicket alerts work while the page is open. Background push delivery remains pending.
 - The default demo uses memory. Configure PostgreSQL to retain data across restarts.

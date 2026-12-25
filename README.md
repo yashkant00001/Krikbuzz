@@ -59,7 +59,20 @@ Each delivery has a factual commentary line. When Gemini is configured, it selec
 
 The Ask the Match panel answers questions from a snapshot of recorded deliveries. Supported topics include score, batting team, wickets, overs, run rate, innings totals and the latest ball. Player statistics and predictions are unavailable. Gemini can classify questions when configured, and the server formats answers from stored data. Without a key, a local classifier is used. Questions are sent to Gemini only when configured.
 
-Run `npm test -w @krikbuzz/api` to check scoring, predictions, chat, match answers and WebSocket replay. The simulator currently runs in one API process.
+Run `npm test -w @krikbuzz/api` to check scoring, predictions, chat, match answers and WebSocket replay.
+
+## Additional features
+
+- Completed innings show three factual highlights. Gemini can rank the highlights when configured.
+- Voice input is available in browsers with speech recognition support. Review the transcript before submitting.
+- The production build includes a service worker and installable manifest. After the first online visit, the last saved scorecard can be viewed offline.
+- Opt-in wicket notifications work while the match page is open. Background push delivery is not implemented.
+
+## Multiple API instances
+
+Configure the same `DATABASE_URL` and `REDIS_URL` on each instance. Run exactly one instance with `SIMULATOR_ENABLED=true` and set `SIMULATOR_ENABLED=false` on the others. Redis broadcasts deliveries, chat and prediction updates. Replicas periodically reconcile with PostgreSQL.
+
+The optional `scripts/verify-cluster.mjs` checks cross-instance delivery with a dedicated, migrated, empty database named `krikbuzz_cluster_test`. Set `CLUSTER_TEST_DATABASE_URL` and `REDIS_URL` before running it.
 
 ## Workspace
 

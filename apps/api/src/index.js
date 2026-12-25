@@ -7,12 +7,15 @@ import { PrismaClient } from '@prisma/client';
 import { demoMatch, scoreBalls, nextBall, ballsAfter } from './cricket.js';
 import { buckets, predictionTarget, scorePrediction, leaderboard } from './predictions.js';
 import { moderate, takeChatSlot } from './moderation.js';
-import { commentary, aiCommentary, askMatch } from './match-ai.js';
+import { commentary, aiCommentary, askMatch, completedInnings, inningsSummary } from './match-ai.js';
+import { connectBus } from './redis-bus.js';
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
 const db = process.env.DATABASE_URL ? new PrismaClient() : null;
+if (process.env.REDIS_URL && !db) throw new Error('Redis broadcasting requires DATABASE_URL.');
+if (process.env.SIMULATOR_ENABLED === 'false' && !process.env.REDIS_URL) throw new Error('A secondary instance requires Redis.');
 const balls = [];
 const predictions = [];
 const chat = [];
@@ -66,6 +69,7 @@ app.post('/api/matches/:id/predictions', async (request, response) => {
   predictions.push(prediction);
   try {
     if (db) await db.prediction.create({ data: prediction });
+    if (bus) void bus.publish({ type: 'prediction', prediction });
     response.status(201).json({ prediction });
   } catch (error) {
     predictions.splice(predictions.indexOf(prediction), 1);
@@ -85,6 +89,18 @@ app.post('/api/matches/:id/ask', async (request, response) => {
   }
   const snapshot = balls.slice();
   response.json({ answer: await askMatch(question.trim(), snapshot) });
+});
+const summaries = new Map();
+app.get('/api/matches/:id/summary', async (request, response) => {
+  if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
+  const innings = completedInnings(balls);
+  if (!innings) return response.json({ summary: null });
+  if (!summaries.has(innings)) {
+    const pending = inningsSummary(balls.slice(), innings);
+    summaries.set(innings, pending);
+    pending.catch(() => summaries.delete(innings));
+  }
+  response.json({ summary: await summaries.get(innings) });
 });
 app.get('/api/matches/:id/chat', (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
@@ -112,8 +128,7 @@ app.post('/api/matches/:id/chat', async (request, response) => {
     if (db) await db.chatMessage.create({ data: message });
     chat.push(message);
     if (chat.length > 50) chat.shift();
-    const payload = JSON.stringify({ type: 'chat', message: publicChat(message) });
-    for (const client of sockets.clients) if (client.readyState === WebSocket.OPEN) client.send(payload);
+    broadcast({ type: 'chat', message: publicChat(message) });
     response.status(201).json({ message: publicChat(message) });
   } catch (error) {
     console.error('Chat processing failed:', error.message);
@@ -141,11 +156,61 @@ server.on('upgrade', (request, socket, head) => {
 
 let producing = false;
 let writingCommentary = false;
-function broadcast(payload) {
+let bus;
+let remoteQueue = Promise.resolve();
+function broadcast(payload, relay = true) {
   const message = JSON.stringify(payload);
   for (const client of sockets.clients) if (client.readyState === WebSocket.OPEN) client.send(message);
+  if (relay && bus) void bus.publish(payload);
 }
-const timer = setInterval(async () => {
+async function applyRemote(payload) {
+  if (payload.type === 'ball') {
+    const { type, commentary: text, ...ball } = payload;
+    if (ball.seq <= (balls.at(-1)?.seq ?? 0)) return;
+    if (ball.seq > (balls.at(-1)?.seq ?? 0) + 1 && db) {
+      const missing = await db.ball.findMany({
+        where: { matchId: 'demo', seq: { gt: balls.at(-1)?.seq ?? 0, lt: ball.seq } },
+        orderBy: { seq: 'asc' }
+      });
+      for (const row of missing) {
+        const { seq, innings, over, runs, wicket, legal } = row;
+        const recovered = { seq, innings, over, runs, wicket, legal };
+        balls.push(recovered);
+        broadcast({ type: 'ball', ...withCommentary(recovered) }, false);
+      }
+    }
+    balls.push(ball);
+    if (text) commentaryUpdates.set(ball.seq, text);
+  } else if (payload.type === 'chat') {
+    if (!chat.some(message => message.id === payload.message.id)) chat.push(payload.message);
+    if (chat.length > 50) chat.shift();
+  } else if (payload.type === 'commentary') {
+    commentaryUpdates.set(payload.seq, payload.commentary);
+  } else if (payload.type === 'prediction') {
+    const p = payload.prediction;
+    if (!predictions.some(item => item.fanId === p.fanId && item.innings === p.innings && item.over === p.over)) predictions.push(p);
+    return;
+  } else return;
+  broadcast(payload, false);
+}
+bus = await connectBus(payload => {
+  remoteQueue = remoteQueue.then(() => applyRemote(payload)).catch(error => console.error('Could not apply match event:', error.message));
+});
+const syncTimer = bus && process.env.SIMULATOR_ENABLED === 'false' ? setInterval(() => {
+  remoteQueue = remoteQueue.then(async () => {
+    const saved = await db.ball.findMany({ where: { matchId: 'demo', seq: { gt: balls.at(-1)?.seq ?? 0 } }, orderBy: { seq: 'asc' } });
+    for (const { seq, innings, over, runs, wicket, legal } of saved) {
+      await applyRemote({ type: 'ball', seq, innings, over, runs, wicket, legal });
+    }
+    const savedPredictions = await db.prediction.findMany({ where: { matchId: 'demo' } });
+    for (const p of savedPredictions) await applyRemote({ type: 'prediction', prediction: p });
+    const savedChat = await db.chatMessage.findMany({ where: { matchId: 'demo' }, orderBy: { createdAt: 'desc' }, take: 50 });
+    for (const message of savedChat.reverse()) {
+      if (!chat.some(item => item.id === message.id)) await applyRemote({ type: 'chat', message: publicChat(message) });
+    }
+  }).catch(error => console.error('Could not refresh replica:', error.message));
+}, 10000) : null;
+const timer = process.env.SIMULATOR_ENABLED === 'false' ? null : setInterval(async () => {
   if (producing) return;
   producing = true;
   try {
@@ -171,8 +236,13 @@ const port = Number(process.env.PORT || 3001);
 server.listen(port, () => console.log(`Krikbuzz API listening on ${server.address().port}`));
 function shutdown() {
   clearInterval(timer);
+  clearInterval(syncTimer);
   for (const client of sockets.clients) client.close();
-  server.close(() => { if (db) db.$disconnect().finally(() => process.exit(0)); else process.exit(0); });
+  server.close(async () => {
+    if (bus) await bus.close().catch(() => {});
+    if (db) await db.$disconnect();
+    process.exit(0);
+  });
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

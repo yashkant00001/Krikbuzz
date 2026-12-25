@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { VoiceQuestion } from './MatchExtras';
 
 export function MatchAssistant() {
   const [question, setQuestion] = useState('');
@@ -27,6 +28,7 @@ export function MatchAssistant() {
     <p className="chatHint">Ask about the recorded score, wickets, overs, run rate or latest delivery. Questions may be sent to Gemini when configured.</p>
     <form className="chatForm" onSubmit={ask}>
       <label className="nameLabel">Your question<input value={question} onChange={e => setQuestion(e.target.value)} maxLength={300} required placeholder="What is the current score?" /></label>
+      <VoiceQuestion onText={setQuestion} />
       <button disabled={busy || !question.trim()}>{busy ? 'Asking…' : 'Ask match'}</button>
     </form>
     {error && <p role="status">{error}</p>}
