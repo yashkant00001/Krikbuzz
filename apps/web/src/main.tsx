@@ -7,6 +7,7 @@ import { Chat, type ChatMessage } from './Chat';
 import { MatchAssistant } from './MatchAssistant';
 import { InningsSummary, WicketAlerts, notifyWicket } from './MatchExtras';
 import './broadcast-theme.css';
+import { currentPlayers } from './demoPlayers';
 
 type Ball = { seq: number; innings: number; over: number; runs: number; wicket: boolean; legal: boolean; commentary?: string };
 type Connection = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline';
@@ -26,24 +27,41 @@ function calculate(balls: Ball[]) {
 }
 
 function PitchArt() {
-  return <svg className="pitchArt" viewBox="0 0 240 190" aria-hidden="true">
+  return <svg className="pitchArt" viewBox="0 0 260 210" aria-hidden="true">
     <defs>
-      <linearGradient id="field" x1="0" x2="1" y1="0" y2="1">
-        <stop stopColor="#207d78" /><stop offset="1" stopColor="#114d55" />
+      <linearGradient id="stadiumWall" x2="0" y2="1">
+        <stop stopColor="#668f96" /><stop offset=".42" stopColor="#315965" /><stop offset="1" stopColor="#112f40" />
       </linearGradient>
-      <linearGradient id="strip" x1="0" x2="1">
-        <stop stopColor="#d8b47b" /><stop offset="1" stopColor="#b79460" />
+      <linearGradient id="stadiumRim" x2=".8" y2="1">
+        <stop stopColor="#c0e4df" /><stop offset=".5" stopColor="#61999e" /><stop offset="1" stopColor="#315968" />
       </linearGradient>
+      <linearGradient id="stadiumGrass" x2="1" y2="1">
+        <stop stopColor="#4ab78e" /><stop offset="1" stopColor="#146951" />
+      </linearGradient>
+      <clipPath id="grassClip"><ellipse cx="130" cy="92" rx="83" ry="48" /></clipPath>
     </defs>
-    <g transform="rotate(-23 120 95)">
-      <ellipse cx="120" cy="95" rx="108" ry="72" fill="url(#field)" stroke="#64aaa0" strokeWidth="2" />
-      <ellipse cx="120" cy="95" rx="89" ry="58" fill="none" stroke="#83c2af" strokeOpacity=".48" />
-      <ellipse cx="120" cy="95" rx="62" ry="40" fill="none" stroke="#83c2af" strokeOpacity=".4" strokeDasharray="4 5" />
-      <path d="M35 65 Q120 101 205 65 M32 116 Q120 80 208 116" fill="none" stroke="#83c2af" strokeOpacity=".22" />
-      <rect x="105" y="50" width="30" height="90" rx="3" fill="url(#strip)" />
-      <path d="M101 59h38 M101 131h38 M109 54v10 M131 54v10 M109 126v10 M131 126v10" stroke="#f7e4b9" strokeWidth="2" />
-      <path d="M116 57v6 M120 57v6 M124 57v6 M116 127v6 M120 127v6 M124 127v6" stroke="#765b37" strokeWidth="2" strokeLinecap="round" />
+    <ellipse cx="130" cy="164" rx="112" ry="29" fill="#071d2b" opacity=".4" />
+    <path d="M17 91 A113 68 0 0 0 243 91 L243 110 A113 68 0 0 1 17 110Z" fill="url(#stadiumWall)" />
+    {Array.from({ length: 19 }, (_, i) => {
+      const angle = Math.PI * (i + 1) / 20;
+      const x = 130 + 112 * Math.cos(angle);
+      const y = 91 + 68 * Math.sin(angle);
+      return <path key={i} d={`M${x} ${y + 2}v15`} stroke="#9cc8c9" strokeOpacity=".4" strokeWidth="1.5" />;
+    })}
+    <ellipse cx="130" cy="91" rx="113" ry="68" fill="url(#stadiumRim)" />
+    <ellipse cx="130" cy="91" rx="105" ry="61" fill="#315e69" />
+    {[100, 94, 88].map((rx, i) => <ellipse key={rx} cx="130" cy="92" rx={rx} ry={57 - i * 4} fill="none" stroke="#81adb0" strokeWidth="1.5" strokeDasharray="2 3" />)}
+    <ellipse cx="130" cy="92" rx="83" ry="48" fill="url(#stadiumGrass)" stroke="#a4d8bb" strokeWidth="1.5" />
+    <g clipPath="url(#grassClip)" opacity=".17" fill="#b6f3a5">
+      {[0, 1, 2, 3, 4].map(i => <path key={i} d={`M${45 + i * 36} 40l-42 110h18l42 -110Z`} />)}
     </g>
+    <g transform="translate(130 92) skewX(-25) scale(1 .72)">
+      <ellipse rx="57" ry="48" fill="none" stroke="#c2efd2" strokeOpacity=".65" strokeDasharray="3 3" />
+      <rect x="-13" y="-48" width="26" height="96" rx="2" fill="#d9b879" stroke="#a78b55" />
+      <path d="M-17 -38h34 M-17 38h34" stroke="#fff0c7" strokeWidth="2" />
+      <path d="M-4 -41v6 M0 -41v6 M4 -41v6 M-4 35v6 M0 35v6 M4 35v6" stroke="#604b30" strokeWidth="2" />
+    </g>
+    <path d="M31 69 Q55 29 126 26" fill="none" stroke="#def4ec" strokeOpacity=".65" strokeWidth="2" strokeLinecap="round" />
   </svg>;
 }
 
@@ -107,6 +125,7 @@ function App() {
   const homeBatting = score.innings % 2 === 1;
   const batting = homeBatting ? 'Mumbai Meteors' : 'Delhi Falcons';
   const fielding = homeBatting ? 'Delhi Falcons' : 'Mumbai Meteors';
+  const players = currentPlayers(balls, score.innings);
   const recent = score.current.slice(-12).reverse();
   const completed = score.current.filter(ball => ball.legal).length >= 120 || score.wickets >= 10 ? score.innings : score.innings - 1;
   return <div className="shell">
@@ -136,6 +155,11 @@ function App() {
           <div className="score">{score.runs}<span>/{score.wickets}</span></div>
         </div>
         <div className="metrics"><div><span>OVERS</span><strong>{score.overs} <small>/ 20</small></strong></div><div><span>RUN RATE</span><strong>{score.rate}</strong></div><div><span>FIELDING</span><strong className="opponent">{fielding}</strong></div></div>
+      </section>
+      <section className="playersPanel" aria-label="Players on the field">
+        <div><span className="playerRole"><i className="strikerDot" /> STRIKER</span><strong>{players.striker.name} *</strong><small>{players.striker.runs} runs · {players.striker.balls} balls</small></div>
+        <div><span className="playerRole">NON-STRIKER</span><strong>{players.nonStriker.name}</strong><small>{players.nonStriker.runs} runs · {players.nonStriker.balls} balls</small></div>
+        <div><span className="playerRole">BOWLING · {fielding}</span><strong>{players.bowler}</strong><small>Current bowler</small></div>
       </section>
       <WicketAlerts />
       <InningsSummary completed={completed} />
