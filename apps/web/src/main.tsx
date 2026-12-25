@@ -8,6 +8,7 @@ import { MatchAssistant } from './MatchAssistant';
 import { InningsSummary, WicketAlerts, notifyWicket } from './MatchExtras';
 import './broadcast-theme.css';
 import { currentPlayers } from './demoPlayers';
+import { SignupPreview } from './SignupPreview';
 
 type Ball = { seq: number; innings: number; over: number; runs: number; wicket: boolean; legal: boolean; commentary?: string };
 type Connection = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline';
@@ -66,6 +67,7 @@ function PitchArt() {
 }
 
 function App() {
+  const [signupOpen, setSignupOpen] = useState(false);
   const [balls, setBalls] = useState<Ball[]>(storedBalls);
   const [connection, setConnection] = useState<Connection>('Connecting');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -132,9 +134,11 @@ function App() {
     <a className="skipLink" href="#main">Skip to match centre</a>
     <header className="topbar">
       <div className="brand"><span className="mark" aria-hidden="true">K</span> Krikbuzz <span className="brandLive">Live</span></div>
-      <span className="headerLabel"><span className="headerSignal" /> MATCH CENTRE</span>
+      <div className="headerActions"><span className="headerLabel"><span className="headerSignal" /> MATCH CENTRE</span>
+        <button className="signupToggle" type="button" aria-expanded={signupOpen} onClick={() => setSignupOpen(!signupOpen)}>Sign up</button></div>
     </header>
     <main id="main">
+      <SignupPreview open={signupOpen} onClose={() => setSignupOpen(false)} />
       <div className="pageHeading">
         <div>
           <div className="eyebrow"><span className="dot" /> DEMO MATCH <span className="divider">/</span> T20</div>
