@@ -68,6 +68,7 @@ function PitchArt() {
 
 function App() {
   const [signupOpen, setSignupOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
   const [balls, setBalls] = useState<Ball[]>(storedBalls);
   const [connection, setConnection] = useState<Connection>('Connecting');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -142,6 +143,17 @@ function App() {
     </header>
     <main id="main">
       <SignupPreview open={signupOpen} onClose={() => setSignupOpen(false)} />
+      {dashboardOpen && <section className="adminOverview" aria-label="Admin overview preview">
+        <div className="signupHeading"><div><div className="eyebrow muted">MATCH DASHBOARD · PREVIEW</div><h2>Admin overview</h2></div>
+          <button type="button" className="previewClose" onClick={() => setDashboardOpen(false)} aria-label="Close admin overview">×</button></div>
+        <div className="overviewMetrics">
+          <div><span>Match status</span><strong>{connection}</strong></div>
+          <div><span>Current score</span><strong>{score.runs}/{score.wickets}</strong></div>
+          <div><span>Overs</span><strong>{score.overs}</strong></div>
+          <div><span>Deliveries received</span><strong>{balls.length}</strong></div>
+        </div>
+        <small>Read-only overview of the demo match.</small>
+      </section>}
       <div className="pageHeading">
         <div>
           <div className="eyebrow"><span className="dot" /> DEMO MATCH <span className="divider">/</span> T20</div>
@@ -151,6 +163,7 @@ function App() {
       </div>
       <nav className="sectionNav" aria-label="Match sections">
         <a href="#ask">Ask the Match</a><a href="#predictions">Predictions</a><a href="#chat">Fan chat</a>
+        <button type="button" className="dashboardToggle" aria-expanded={dashboardOpen} onClick={() => setDashboardOpen(!dashboardOpen)}>Admin overview</button>
       </nav>
       {connection === 'Reconnecting' && <p className="connectionNotice" role="status">Live connection lost. Reconnecting and recovering missed deliveries…</p>}
       {connection === 'Offline' && <p className="connectionNotice" role="status">Offline · Showing the last saved scorecard.</p>}
