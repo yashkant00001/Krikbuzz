@@ -132,10 +132,10 @@ function App() {
   const recent = score.current.slice(-12).reverse();
   const completed = score.current.filter(ball => ball.legal).length >= 120 || score.wickets >= 10 ? score.innings : score.innings - 1;
   return <div className="shell">
-    <a className="skipLink" href="#main">Skip to match centre</a>
+    <a className="skipLink" href="#main">Skip to live score</a>
     <header className="topbar">
       <div className="brand"><span className="mark" aria-hidden="true">K</span> Krikbuzz <span className="brandLive">Live</span></div>
-      <div className="headerActions"><span className="headerLabel"><span className="headerSignal" /> MATCH CENTRE</span>
+      <div className="headerActions"><span className="headerLabel"><span className="headerSignal" /> LIVE SCORE</span>
         <button className="signupToggle" type="button" aria-expanded={signupOpen} onClick={() => setSignupOpen(!signupOpen)}>
           <svg className="signupIcon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="7" r="3.5" /><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2 M19 7v7 M15.5 10.5h7" /></svg>
           <span>Sign up</span>
