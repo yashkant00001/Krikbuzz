@@ -18,6 +18,25 @@ export async function connectBus(onEvent) {
   return {
     publish: payload => publisher.publish('krikbuzz:events', JSON.stringify({ instance, payload }))
       .catch(error => console.error('Could not publish match event:', error.message)),
-    close: () => Promise.all([subscriber.quit(), publisher.quit()])
+    takeRateLimit: async (fanId) => {
+  const key = `krikbuzz:chat:limit:${fanId}`;
+
+  const result = await publisher.eval(`
+    local count = redis.call('INCR', KEYS[1])
+    if count == 1 then
+      redis.call('EXPIRE', KEYS[1], 10)
+    end
+    return {count, redis.call('TTL', KEYS[1])}
+  `, {
+    keys: [key],
+    arguments: []
+  });
+
+  return {
+    allowed: Number(result[0]) <= 5,
+    retryAfter: Math.max(1, Number(result[1]))
+  };
+},
+close: () => Promise.all([subscriber.quit(), publisher.quit()])
   };
 }

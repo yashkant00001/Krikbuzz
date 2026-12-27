@@ -12,7 +12,12 @@ import { SignupPreview } from './SignupPreview';
 
 type Ball = { seq: number; innings: number; over: number; runs: number; wicket: boolean; legal: boolean; commentary?: string };
 type Connection = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline';
-type AuthUser = { id: string; email: string; name: string };
+type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: 'FAN' | 'ADMIN';
+};
 
 function storedBalls(): Ball[] {
   try { return JSON.parse(localStorage.getItem('krikbuzz-scorecard') ?? '[]'); }
@@ -154,7 +159,7 @@ function App() {
     </header>
     <main id="main">
       <SignupPreview open={signupOpen} onClose={() => setSignupOpen(false)} onAuthenticated={setAuthUser} />
-      {dashboardOpen && <section className="adminOverview" aria-label="Admin overview preview">
+      {authUser?.role === 'ADMIN' && dashboardOpen && <section className="adminOverview" aria-label="Admin overview preview">
         <div className="signupHeading"><div><div className="eyebrow muted">MATCH DASHBOARD · PREVIEW</div><h2>Admin overview</h2></div>
           <button type="button" className="previewClose" onClick={() => setDashboardOpen(false)} aria-label="Close admin overview">×</button></div>
         <div className="overviewMetrics">
@@ -174,7 +179,16 @@ function App() {
       </div>
       <nav className="sectionNav" aria-label="Match sections">
         <a href="#ask">Ask the Match</a><a href="#predictions">Predictions</a><a href="#chat">Fan chat</a>
-        <button type="button" className="dashboardToggle" aria-expanded={dashboardOpen} onClick={() => setDashboardOpen(!dashboardOpen)}>Admin overview</button>
+        {authUser?.role === 'ADMIN' && (
+  <button
+    type="button"
+    className="dashboardToggle"
+    aria-expanded={dashboardOpen}
+    onClick={() => setDashboardOpen(!dashboardOpen)}
+  >
+    Admin overview
+  </button>
+)}
       </nav>
       {connection === 'Reconnecting' && <p className="connectionNotice" role="status">Live connection lost. Reconnecting and recovering missed deliveries…</p>}
       {connection === 'Offline' && <p className="connectionNotice" role="status">Offline · Showing the last saved scorecard.</p>}
@@ -201,8 +215,15 @@ function App() {
         </ol>}
       </section>
       <MatchAssistant />
-      <Predictions sequence={balls.at(-1)?.seq ?? 0} />
-      <Chat messages={messages} connected={connection === 'Live'} />
+      <Predictions
+  sequence={balls.at(-1)?.seq ?? 0}
+  authUser={authUser}
+/>
+      <Chat
+  messages={messages}
+  connected={connection === 'Live'}
+  authUser={authUser}
+/>
     </main>
   </div>;
 }

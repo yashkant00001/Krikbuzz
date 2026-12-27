@@ -1,4 +1,4 @@
-export const buckets = ['0–5', '6–10', '11+'];
+export const buckets = ['0-5', '6-10', '11+'];
 
 export function predictionTarget(balls) {
   const last = balls.at(-1);
@@ -21,7 +21,7 @@ export function scorePrediction(prediction, balls) {
   if (!deliveries.length) return { void: true, points: 0 };
   const runs = deliveries.reduce((total, ball) => total + ball.runs, 0);
   const actual = runs <= 5 ? 0 : runs <= 10 ? 1 : 2;
-  const distance = Math.abs(buckets.indexOf(prediction.bucket) - actual);
+  const distance = Math.abs(buckets.indexOf(prediction.bucket.replace(/–/g, '-')) - actual);
   return { runs, actual: buckets[actual], points: distance === 0 ? 10 : distance === 1 ? 3 : 0 };
 }
 

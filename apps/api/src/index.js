@@ -41,7 +41,11 @@ app.use(express.json());
 const secureRequest = request => request.secure || request.headers['x-forwarded-proto'] === 'https';
 async function currentSession(request) {
   if (!db) return null;
-  const token = readCookie(request, SESSION_COOKIE);
+  const authorization = request.headers.authorization;
+const bearer = authorization?.match(/^Bearer\s+(\S+)$/i);
+const token = authorization
+  ? bearer?.[1]
+  : readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: hashToken(token) },
@@ -53,7 +57,37 @@ async function currentSession(request) {
   }
   return session;
 }
-app.post('/api/auth/register', async (request, response) => {
+
+async function requireAuth(request, response, next) {
+  try {
+    const session = await currentSession(request);
+
+    if (!session) {
+      return response.status(401).json({
+        error: 'Please login first.',
+      });
+    }
+
+    request.user = session.user;
+    next();
+  } catch (error) {
+    console.error('Authentication error:', error);
+    response.status(500).json({
+      error: 'Authentication failed.',
+    });
+  }
+}
+
+function requireAdmin(request, response, next) {
+  if (request.user?.role !== 'ADMIN') {
+    return response.status(403).json({
+      error: 'Admin access required.',
+    });
+  }
+
+  next();
+}
+app.post(['/api/auth/register', '/api/auth/signup'], async (request, response) => {
   if (!db) return response.status(503).json({ error: 'Authentication requires DATABASE_URL.' });
   const email = normalizeEmail(request.body?.email);
   const name = typeof request.body?.name === 'string' ? request.body.name.trim() : '';
@@ -72,7 +106,7 @@ app.post('/api/auth/register', async (request, response) => {
       data: { tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
     });
     response.setHeader('Set-Cookie', sessionCookie(token, secureRequest(request)));
-    return response.status(201).json({ user: publicUser(user) });
+    return response.status(201).json({ token, user: publicUser(user) });
   } catch (error) {
     console.error('Could not register account:', error);
     return response.status(500).json({ error: 'Could not create account.' });
@@ -92,7 +126,7 @@ app.post('/api/auth/login', async (request, response) => {
       data: { tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
     });
     response.setHeader('Set-Cookie', sessionCookie(token, secureRequest(request)));
-    return response.json({ user: publicUser(user) });
+    return response.json({ token, user: publicUser(user) });
   } catch (error) {
     console.error('Could not authenticate:', error);
     return response.status(500).json({ error: 'Authentication is unavailable. Ensure database migrations are applied.' });
@@ -120,6 +154,35 @@ app.get('/api/auth/me', async (request, response) => {
 const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));
 app.use(express.static(webDist));
 app.get('/api/health', (_request, response) => response.json({ status: 'ok' }));
+app.post(['/api/admin/simulate', '/api/matches/:id/simulate'], requireAuth, requireAdmin, async (request, response) => {
+  if (request.params.id && request.params.id !== 'demo') {
+    return response.status(404).json({ error: 'Match not found' });
+  }
+  try {
+    if (process.env.SIMULATOR_ENABLED === 'false') {
+      return response.status(503).json({
+        error: 'Simulation is disabled on this server.',
+      });
+    }
+
+    const success = await simulateOneBall();
+
+    if (!success) {
+      return response.status(409).json({
+        error: 'Simulation is already running.',
+      });
+    }
+
+    response.json({
+      success: true,
+      message: 'Ball simulated successfully.',
+    });
+  } catch (error) {
+    response.status(500).json({
+      error: 'Simulation failed.',
+    });
+  }
+});
 app.get('/api/matches', (_request, response) => response.json({ matches: [demoMatch] }));
 app.get('/api/matches/:id', (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
@@ -131,14 +194,16 @@ app.get('/api/matches/:id/balls', (request, response) => {
   if (!Number.isSafeInteger(since) || since < 0) return response.status(400).json({ error: 'Invalid sequence' });
   response.json({ balls: ballsAfter(balls, since) });
 });
-app.get('/api/matches/:id/predictions', (request, response) => {
+app.get('/api/matches/:id/predictions', requireAuth, (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
-  const mine = predictions.filter(p => p.fanId === request.query.fanId);
+  const mine = predictions.filter(p => p.fanId === request.user.id);
   response.json({ target: predictionTarget(balls), buckets, mine: mine.map(p => ({ ...p, result: scorePrediction(p, balls) })) });
 });
-app.post('/api/matches/:id/predictions', async (request, response) => {
+app.post('/api/matches/:id/predictions', requireAuth, async (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
-  const { fanId, name, innings, over, bucket } = request.body ?? {};
+  const { innings, over, bucket } = request.body ?? {};
+const fanId = request.user.id;
+const name = request.user.name;
   if (typeof fanId !== 'string' || !fanId.length || fanId.length > 100 ||
       typeof name !== 'string' || !name.trim() || name.trim().length > 30 || !buckets.includes(bucket)) {
     return response.status(400).json({ error: 'Enter a name and select a bucket.' });
@@ -155,7 +220,14 @@ app.post('/api/matches/:id/predictions', async (request, response) => {
     if (bus) void bus.publish({ type: 'prediction', prediction });
     response.status(201).json({ prediction });
   } catch (error) {
-    predictions.splice(predictions.indexOf(prediction), 1);
+    const index = predictions.indexOf(prediction);
+if (index !== -1) predictions.splice(index, 1);
+
+if (error.code === 'P2002') {
+  return response.status(409).json({
+    error: 'You already predicted this over.'
+  });
+}
     console.error('Could not save prediction:', error);
     response.status(500).json({ error: 'Could not save prediction.' });
   }
@@ -189,16 +261,31 @@ app.get('/api/matches/:id/chat', (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
   response.json({ messages: chat.slice(-50).map(publicChat), moderation: process.env.GEMINI_API_KEY ? 'Gemini' : 'Local filter' });
 });
-app.post('/api/matches/:id/chat', async (request, response) => {
+app.post('/api/matches/:id/chat', requireAuth, async (request, response) => {
   if (request.params.id !== 'demo') return response.status(404).json({ error: 'Match not found' });
-  const { fanId, name, text } = request.body ?? {};
+  const { text } = request.body ?? {};
+const fanId = request.user.id;
+const name = request.user.name;
   if (typeof fanId !== 'string' || !fanId.length || fanId.length > 100 ||
       typeof name !== 'string' || !name.trim() || name.trim().length > 30 ||
       typeof text !== 'string' || !text.trim() || text.trim().length > 300) {
     return response.status(400).json({ error: 'Enter a name and a message up to 300 characters.' });
   }
-  const slot = takeChatSlot(chatWindows.get(fanId) ?? []);
-  chatWindows.set(fanId, slot.recent);
+ let slot;
+
+try {
+  if (bus) {
+    slot = await bus.takeRateLimit(fanId);
+  } else {
+    slot = takeChatSlot(chatWindows.get(fanId) ?? []);
+    chatWindows.set(fanId, slot.recent);
+  }
+} catch (error) {
+  console.error('Rate limiter failed:', error.message);
+  return response.status(503).json({
+    error: 'Chat temporarily unavailable.'
+  });
+}
   if (!slot.allowed) {
     response.set('Retry-After', String(slot.retryAfter));
     return response.status(429).json({ error: 'Limit reached. Try again in ' + slot.retryAfter + ' seconds.' });
@@ -239,7 +326,7 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 let producing = false;
-let writingCommentary = false;
+
 let bus;
 let remoteQueue = Promise.resolve();
 function broadcast(payload, relay = true) {
@@ -294,28 +381,51 @@ const syncTimer = bus && process.env.SIMULATOR_ENABLED === 'false' ? setInterval
     }
   }).catch(error => console.error('Could not refresh replica:', error.message));
 }, 10000) : null;
-const timer = process.env.SIMULATOR_ENABLED === 'false' ? null : setInterval(async () => {
-  if (producing) return;
+async function simulateOneBall() {
+  if (producing) return false;
+
   producing = true;
+
   try {
     const ball = nextBall(balls);
-    if (db) await db.ball.create({ data: { matchId: 'demo', ...ball } });
+
+    if (db) {
+      await db.ball.create({ data: { matchId: 'demo', ...ball } });
+    }
+
     balls.push(ball);
     broadcast({ type: 'ball', ...withCommentary(ball) });
-    if (process.env.GEMINI_API_KEY && !writingCommentary) {
-      writingCommentary = true;
-      aiCommentary(ball).then(text => {
-        commentaryUpdates.set(ball.seq, text);
-        broadcast({ type: 'commentary', seq: ball.seq, commentary: text });
-      }).catch(() => { /* The delivery already has local commentary. */ })
-        .finally(() => { writingCommentary = false; });
-    }
+
+   if (process.env.GEMINI_API_KEY) {
+  aiCommentary(ball)
+    .then(text => {
+      commentaryUpdates.set(ball.seq, text);
+      broadcast({
+        type: 'commentary',
+        seq: ball.seq,
+        commentary: text
+      });
+    })
+    .catch(error => {
+      console.error('AI commentary failed:', error.message);
+    });
+}
+
+    return true;
   } catch (error) {
     console.error('Could not record delivery:', error);
+    throw error;
   } finally {
     producing = false;
   }
-}, 3000);
+}
+const timer = process.env.SIMULATOR_ENABLED === 'false'
+  ? null
+  : setInterval(() => {
+      simulateOneBall().catch(error => {
+        console.error('Simulation failed:', error);
+      });
+    }, 3000);
 const port = Number(process.env.PORT || 3001);
 server.listen(port, () => console.log(`Krikbuzz API listening on ${server.address().port}`));
 function shutdown() {

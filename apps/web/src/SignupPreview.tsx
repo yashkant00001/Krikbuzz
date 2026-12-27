@@ -1,6 +1,11 @@
 import React, { FormEvent, useState } from 'react';
 
-type User = { id: string; email: string; name: string };
+type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: 'FAN' | 'ADMIN';
+};
 
 export function SignupPreview({ open, onClose, onAuthenticated }: {
   open: boolean;

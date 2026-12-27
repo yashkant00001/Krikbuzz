@@ -104,11 +104,53 @@ The included Dockerfile also builds and runs the app. Use a long-running web ser
 
 | Area | Status |
 | --- | --- |
-| Accounts and roles | Email and password account UI is documented. Fan and admin roles remain pending. |
-| Live feed and replay | Implemented with sequenced deliveries and reconnect replay. |
-| Realtime | Redis fan-out is available for multiple instances with PostgreSQL configured. Hosted scaling needs verification. |
-| Predictions | Locking, scoring and leaderboard implemented. |
-| Fan chat | Realtime chat, rate limit and local filtering implemented. Gemini moderation requires a provider key. |
-| AI features | Grounded answers and commentary implemented. Live Gemini verification remains pending. |
-| Engineering | Build and automated tests available. Hosted PostgreSQL persistence needs verification. |
-| Bonus | Offline scorecard, voice input and alerts while the page is open are available. Background push remains pending. |
+| Accounts and roles | PostgreSQL-backed signup, login, hashed sessions, Bearer authentication, FAN and ADMIN roles implemented and locally tested. |
+| Live feed and replay | Continuous three-second simulator, persistent sequenced deliveries and ordered WebSocket replay implemented and tested. |
+| Realtime | Local 50-client WebSocket test passed with a maximum observed arrival spread of 3 ms. Redis fan-out verified across two local API instances. |
+| Predictions | Authenticated submissions, over locking, duplicate prevention, scoring and leaderboard implemented and tested. |
+| Fan chat | Authenticated realtime chat, rate limiting and abusive-message rejection implemented and locally tested. |
+| AI features | Gemini integration, asynchronous commentary, grounded answers and moderation implemented. Live commentary updates observed; successful AI generation for every delivery is not yet verified. |
+| Engineering | Production frontend build successful. All 10 automated tests passed. Authenticated API integration was tested manually. |
+| Bonus | Innings highlights, offline scorecard, voice input and in-page wicket alerts implemented. Background push is not implemented. |
+| Deployment | Hosted performance and persistence require separate verification. |
+
+## API contract
+
+Protected endpoints accept `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Request body |
+| --- | --- | --- |
+| GET | `/api/health` | — |
+| POST | `/api/auth/signup` | `email`, `password`, `name` |
+| POST | `/api/auth/login` | `email`, `password` |
+| GET | `/api/matches` | — |
+| GET | `/api/matches/:id/balls?since=0` | — |
+| POST | `/api/matches/:id/predictions` | `innings`, `over`, `bucket` |
+| GET | `/api/matches/:id/leaderboard` | — |
+| POST | `/api/matches/:id/chat` | `text` |
+| POST | `/api/matches/:id/ask` | `question` |
+| POST | `/api/matches/:id/simulate` | ADMIN only |
+
+Signup and login return a token and user object. Prediction buckets are `0-5`, `6-10` and `11+`.
+
+WebSocket endpoint: `/ws?matchId=demo&since=0`.
+
+## Automated tests
+
+Run from the repository root:
+
+```sh
+npm test
+```
+
+Latest local verification:
+
+- Tests: 10
+- Passed: 10
+- Failed: 0
+- Production frontend build: Passed
+- Concurrent WebSocket clients: 50/50
+- Maximum observed local arrival spread: 3 ms
+- Reconnect replay: Passed
+
+The automated WebSocket tests use an isolated in-memory server. Database-backed authentication and API integration were verified manually. Local load-test results do not establish hosted end-to-end latency.

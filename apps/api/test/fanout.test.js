@@ -5,7 +5,14 @@ import { WebSocket } from 'ws';
 
 test('a delivery reaches 50 connected fans within one second of each other', { timeout: 15000 }, async () => {
   const child = spawn(process.execPath, ['src/index.js'], {
-    env: { ...process.env, PORT: '0', DATABASE_URL: '', GEMINI_API_KEY: '' },
+    env: {
+  ...process.env,
+  PORT: '0',
+  DATABASE_URL: '',
+  GEMINI_API_KEY: '',
+  REDIS_URL: '',
+  SIMULATOR_ENABLED: 'true'
+},
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const clients = [];

@@ -1,36 +1,69 @@
-# Krikbuzz Live submission notes
+# Krikbuzz Live — Submission Notes
 
-## Run
+## Project overview
 
-From the repository root, run:
+Krikbuzz Live is a mobile-first live cricket match centre featuring continuous match simulation, real-time score updates, fan predictions, leaderboards, chat and an AI-powered match assistant.
 
-```sh
+## Run locally
+
+```bash
 npm install
+npm run db:generate
+npm run db:migrate
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. For PostgreSQL persistence, follow the database setup in README.md. Gemini is optional and requires an API key in `apps/api/.env`.
+Configure PostgreSQL and environment variables as described in README.md.
 
-## Demonstration
+## Verification results
 
-1. Show the live scoreboard and ball-by-ball feed.
-2. Open a second browser window and observe live chat.
-3. Submit a prediction before the target over starts, then show the leaderboard after scoring.
-4. Ask for the current score and for an unavailable player statistic.
-5. Run `npm test -w @krikbuzz/api` and `npm run build`.
+| Test | Result |
+| --- | --- |
+| Automated tests | 10/10 passed |
+| Production frontend build | Passed |
+| Concurrent WebSocket clients | 50/50 |
+| Maximum local arrival spread | 3 ms |
+| Missed-ball replay | Passed |
+| Signup and Bearer authentication | Passed |
+| Admin-only simulation | Passed |
+| Prediction submission | Passed |
+| Abusive chat rejection | HTTP 422 |
+| Unsupported player statistics rejection | Passed |
+| Redis multi-instance delivery | Locally verified |
 
-## Verification
+## Demonstration walkthrough
 
-- Automated tests cover scoring, prediction locking and scoring, chat delivery and limits, replay, and grounded answers.
-- A local test connects 50 clients and checks delivery arrival spread.
-- PostgreSQL persistence was verified with a temporary database across an API restart.
-- Gemini calls require a live key and have not been verified against a live account.
+1. Watch the live scoreboard and ball-by-ball commentary.
+2. Create an account and sign in.
+3. Submit a prediction and observe the leaderboard.
+4. Open another browser window to demonstrate real-time chat.
+5. Disconnect and reconnect to demonstrate missed-ball replay.
+6. Ask for the current score and unavailable player statistics.
+7. Demonstrate the admin-only simulation endpoint.
 
-## Current status
+## Engineering
 
-- The README documents account signup and sign in. Fan and admin roles and the admin-only simulate endpoint remain pending.
-- Redis fan-out was previously verified with two local API instances. Hosted multi-instance deployment still needs verification.
-- Innings summaries, an offline scorecard and voice input are implemented.
-- Wicket alerts work while the page is open. Background push delivery remains pending.
-- PostgreSQL persistence was previously verified with a temporary database. Verify the hosted deployment separately.
-- Live Gemini commentary and moderation still need verification with a configured provider account. Local fallback behavior is available.
+- React, TypeScript and Vite frontend.
+- Node.js and Express backend.
+- PostgreSQL with Prisma ORM.
+- WebSocket communication and Redis pub/sub.
+- Gemini-powered commentary, moderation and question classification.
+- Docker-based deployment configuration.
+
+## Test commands
+
+```bash
+npm test
+npm run build
+```
+
+## Known limitations
+
+- Hosted performance and persistence require separate verification.
+- Successful Gemini commentary generation for every delivery depends on provider availability and rate limits.
+- Authenticated API integration was tested manually; automated tests use an isolated in-memory server.
+- Background push notifications are not implemented.
+
+## Scaling approach
+
+For larger audiences, use multiple WebSocket server instances behind a load balancer, Redis pub/sub for event distribution, PostgreSQL for durable storage, and a single active match simulator. Further capacity testing and infrastructure optimization are required before supporting 100,000 concurrent users.

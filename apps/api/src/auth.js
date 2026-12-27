@@ -9,7 +9,12 @@ export function normalizeEmail(email) {
 }
 
 export function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+  };
 }
 
 export function readCookie(request, name) {
