@@ -43,7 +43,13 @@ The optional verification script requires an empty, dedicated PostgreSQL databas
 
 Fans can predict the next over using the three run buckets. Predictions lock when the over starts. Exact matches earn 10 points, adjacent buckets earn 3, and other picks earn 0. An over that never starts because the innings ends is void.
 
-The demo uses a browser-local profile. Account authentication is still pending. Predictions are held in memory unless PostgreSQL is configured. The initial migration includes the prediction table.
+The demo can use account authentication backed by PostgreSQL. Predictions are held in memory unless PostgreSQL is configured. The initial migration includes the prediction table.
+
+## Account authentication
+
+Email/password authentication requires `DATABASE_URL`. After configuring it, run `npm run db:generate` and `npm run db:migrate` (or apply the migrations with Prisma) before starting the app. The account panel supports registration and login; sessions are stored as hashed tokens in PostgreSQL and delivered in an `HttpOnly`, `SameSite=Lax` cookie. Passwords are hashed with bcrypt. Authentication endpoints are under `/api/auth`.
+
+For production, serve over HTTPS so the session cookie is marked `Secure`, and provide a persistent PostgreSQL database. Add CSRF protection and account-security features such as email verification, password reset and login throttling before exposing public registration.
 
 ## Fan chat
 
@@ -98,7 +104,7 @@ The included Dockerfile also builds and runs the app. Use a long-running web ser
 
 | Area | Status |
 | --- | --- |
-| Auth and roles | Pending. Demo profiles are browser-local. |
+| Auth and roles | Email/password authentication implemented; roles and advanced account security remain pending. |
 | Live feed and replay | Implemented with sequenced deliveries and reconnect replay. |
 | Realtime | Single-process WebSocket hub. Redis scaling remains pending. |
 | Predictions | Locking, scoring and leaderboard implemented. |

@@ -9,6 +9,10 @@ import { buckets, predictionTarget, scorePrediction, leaderboard } from './predi
 import { moderate, takeChatSlot } from './moderation.js';
 import { commentary, aiCommentary, askMatch, completedInnings, inningsSummary } from './match-ai.js';
 import { connectBus } from './redis-bus.js';
+import {
+  SESSION_COOKIE, clearSessionCookie, createSessionToken, hashPassword, hashToken,
+  normalizeEmail, publicUser, readCookie, sessionCookie, verifyPassword,
+} from './auth.js';
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch (error) {
   if (error.code !== 'ENOENT') throw error;
@@ -34,6 +38,85 @@ if (db) {
 
 const app = express();
 app.use(express.json());
+const secureRequest = request => request.secure || request.headers['x-forwarded-proto'] === 'https';
+async function currentSession(request) {
+  if (!db) return null;
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const session = await db.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true },
+  });
+  if (!session || session.expiresAt <= new Date()) {
+    if (session) await db.session.delete({ where: { id: session.id } }).catch(() => {});
+    return null;
+  }
+  return session;
+}
+app.post('/api/auth/register', async (request, response) => {
+  if (!db) return response.status(503).json({ error: 'Authentication requires DATABASE_URL.' });
+  const email = normalizeEmail(request.body?.email);
+  const name = typeof request.body?.name === 'string' ? request.body.name.trim() : '';
+  const password = request.body?.password;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || name.length > 50 ||
+      typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return response.status(400).json({ error: 'Enter a valid email, name, and password of 8–128 characters.' });
+  }
+  if (await db.user.findUnique({ where: { email } })) {
+    return response.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  try {
+    const user = await db.user.create({ data: { email, name, passwordHash: await hashPassword(password) } });
+    const token = createSessionToken();
+    await db.session.create({
+      data: { tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+    });
+    response.setHeader('Set-Cookie', sessionCookie(token, secureRequest(request)));
+    return response.status(201).json({ user: publicUser(user) });
+  } catch (error) {
+    console.error('Could not register account:', error);
+    return response.status(500).json({ error: 'Could not create account.' });
+  }
+});
+app.post('/api/auth/login', async (request, response) => {
+  if (!db) return response.status(503).json({ error: 'Authentication requires DATABASE_URL.' });
+  const email = normalizeEmail(request.body?.email);
+  const password = request.body?.password;
+  try {
+    const user = await db.user.findUnique({ where: { email } });
+    if (!user || typeof password !== 'string' || !(await verifyPassword(password, user.passwordHash))) {
+      return response.status(401).json({ error: 'Email or password is incorrect.' });
+    }
+    const token = createSessionToken();
+    await db.session.create({
+      data: { tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+    });
+    response.setHeader('Set-Cookie', sessionCookie(token, secureRequest(request)));
+    return response.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error('Could not authenticate:', error);
+    return response.status(500).json({ error: 'Authentication is unavailable. Ensure database migrations are applied.' });
+  }
+});
+app.post('/api/auth/logout', async (request, response) => {
+  if (db) {
+    const token = readCookie(request, SESSION_COOKIE);
+    if (token) await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+  }
+  response.setHeader('Set-Cookie', clearSessionCookie(secureRequest(request)));
+  response.status(204).end();
+});
+app.get('/api/auth/me', async (request, response) => {
+  if (!db) return response.status(503).json({ error: 'Authentication requires DATABASE_URL.' });
+  try {
+    const session = await currentSession(request);
+    if (!session) return response.status(401).json({ user: null });
+    response.json({ user: publicUser(session.user) });
+  } catch (error) {
+    console.error('Could not read session:', error);
+    return response.status(500).json({ error: 'Authentication is unavailable. Ensure database migrations are applied.' });
+  }
+});
 const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));
 app.use(express.static(webDist));
 app.get('/api/health', (_request, response) => response.json({ status: 'ok' }));
@@ -135,6 +218,7 @@ app.post('/api/matches/:id/chat', async (request, response) => {
     response.status(503).json({ error: 'Chat moderation is temporarily unavailable. Please try again.' });
   }
 });
+app.use('/api', (_request, response) => response.status(404).json({ error: 'API endpoint not found.' }));
 
 const server = createServer(app);
 const sockets = new WebSocketServer({ noServer: true });

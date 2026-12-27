@@ -1,0 +1,2 @@
+ALTER TABLE "User" DROP COLUMN IF EXISTS "resetTokenHash";
+ALTER TABLE "User" DROP COLUMN IF EXISTS "resetExpiresAt";

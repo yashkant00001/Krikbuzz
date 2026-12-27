@@ -12,6 +12,7 @@ import { SignupPreview } from './SignupPreview';
 
 type Ball = { seq: number; innings: number; over: number; runs: number; wicket: boolean; legal: boolean; commentary?: string };
 type Connection = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline';
+type AuthUser = { id: string; email: string; name: string };
 
 function storedBalls(): Ball[] {
   try { return JSON.parse(localStorage.getItem('krikbuzz-scorecard') ?? '[]'); }
@@ -69,10 +70,20 @@ function PitchArt() {
 function App() {
   const [signupOpen, setSignupOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [balls, setBalls] = useState<Ball[]>(storedBalls);
   const [connection, setConnection] = useState<Connection>('Connecting');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const lastSeq = useRef(balls.at(-1)?.seq ?? 0);
+  useEffect(() => {
+    fetch('/api/auth/me').then(response => response.ok ? response.json() : null).then(data => {
+      if (data?.user) setAuthUser(data.user);
+    }).catch(() => {});
+  }, []);
+  async function logout() {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setAuthUser(null);
+  }
   useEffect(() => {
     try {
       const innings = balls.at(-1)?.innings;
@@ -136,13 +147,13 @@ function App() {
     <header className="topbar">
       <div className="brand"><span className="mark" aria-hidden="true">K</span> Krikbuzz <span className="brandLive">Live</span></div>
       <div className="headerActions"><span className="headerLabel"><span className="headerSignal" /> LIVE SCORE</span>
-        <button className="signupToggle" type="button" aria-expanded={signupOpen} onClick={() => setSignupOpen(!signupOpen)}>
+        <button className="signupToggle" type="button" aria-expanded={signupOpen} onClick={() => authUser ? logout() : setSignupOpen(!signupOpen)}>
           <svg className="signupIcon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="7" r="3.5" /><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2 M19 7v7 M15.5 10.5h7" /></svg>
-          <span>Sign up</span>
+          <span>{authUser ? `${authUser.name} · Sign out` : 'Sign in'}</span>
         </button></div>
     </header>
     <main id="main">
-      <SignupPreview open={signupOpen} onClose={() => setSignupOpen(false)} />
+      <SignupPreview open={signupOpen} onClose={() => setSignupOpen(false)} onAuthenticated={setAuthUser} />
       {dashboardOpen && <section className="adminOverview" aria-label="Admin overview preview">
         <div className="signupHeading"><div><div className="eyebrow muted">MATCH DASHBOARD · PREVIEW</div><h2>Admin overview</h2></div>
           <button type="button" className="previewClose" onClick={() => setDashboardOpen(false)} aria-label="Close admin overview">×</button></div>

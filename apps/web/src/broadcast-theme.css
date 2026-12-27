@@ -112,6 +112,14 @@ h1{color:#142d3b;letter-spacing:-3px;margin:7px 0 4px}
 .previewFields span{font-size:13px;font-weight:650;color:#244851}
 .previewField{margin-top:4px;padding:10px 12px;border:1px solid #c9dbd8;border-radius:10px;background:#fff;color:#62777b;box-shadow:inset 0 2px 3px #173b430a}
 .previewAction{padding:10px;text-align:center;background:#176b60;color:white;border-radius:10px;box-shadow:0 3px 0 #104b43;font-weight:700;margin-bottom:12px}
+.authTabs{display:flex;gap:8px;margin-top:16px}
+.authTabs button{border:0;background:#dfeae7;color:#31525a;border-radius:8px;padding:8px 12px;font-weight:700}
+.authTabs button.active{background:#176b60;color:white}
+.previewFields label{display:grid;gap:5px;font-size:13px;font-weight:650;color:#244851}
+.previewFields input{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #c9dbd8;border-radius:10px;background:white}
+.authError{color:#a12b35;background:#fff0f1;border-radius:8px;padding:8px}
+button.previewAction{border:0}
+button.previewAction:disabled{opacity:.65}
 @media(max-width:600px){.headerActions .headerLabel{display:none}.signupPreview{padding:18px}}
 .signupToggle{
   display:inline-flex;align-items:center;gap:9px;color:#f0fffa;
