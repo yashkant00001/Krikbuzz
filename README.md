@@ -104,11 +104,11 @@ The included Dockerfile also builds and runs the app. Use a long-running web ser
 
 | Area | Status |
 | --- | --- |
-| Auth and roles | Email/password authentication implemented; roles and advanced account security remain pending. |
+| Accounts and roles | Email and password account UI is documented. Fan and admin roles remain pending. |
 | Live feed and replay | Implemented with sequenced deliveries and reconnect replay. |
-| Realtime | Single-process WebSocket hub. Redis scaling remains pending. |
+| Realtime | Redis fan-out is available for multiple instances with PostgreSQL configured. Hosted scaling needs verification. |
 | Predictions | Locking, scoring and leaderboard implemented. |
-| Fan chat | Realtime chat, rate limit and local filtering implemented. |
-| AI features | Grounded answers and commentary implemented. Live Gemini requires a key. |
-| Engineering | Build and automated tests available. PostgreSQL requires setup. |
-| Bonus | Push notifications, offline PWA and voice input remain pending. |
+| Fan chat | Realtime chat, rate limit and local filtering implemented. Gemini moderation requires a provider key. |
+| AI features | Grounded answers and commentary implemented. Live Gemini verification remains pending. |
+| Engineering | Build and automated tests available. Hosted PostgreSQL persistence needs verification. |
+| Bonus | Offline scorecard, voice input and alerts while the page is open are available. Background push remains pending. |

@@ -26,10 +26,11 @@ Open the Vite URL shown in the terminal. For PostgreSQL persistence, follow the 
 - PostgreSQL persistence was verified with a temporary database across an API restart.
 - Gemini calls require a live key and have not been verified against a live account.
 
-## Remaining requirements
+## Current status
 
-- Account signup, login, server-enforced fan/admin roles and the admin-only simulate endpoint are not implemented. The demo uses browser-local profiles.
-- Redis fan-out is implemented and verified with two local API instances. Hosted Redis and PostgreSQL still require configuration.
+- The README documents account signup and sign in. Fan and admin roles and the admin-only simulate endpoint remain pending.
+- Redis fan-out was previously verified with two local API instances. Hosted multi-instance deployment still needs verification.
 - Innings summaries, an offline scorecard and voice input are implemented.
 - Wicket alerts work while the page is open. Background push delivery remains pending.
-- The default demo uses memory. Configure PostgreSQL to retain data across restarts.
+- PostgreSQL persistence was previously verified with a temporary database. Verify the hosted deployment separately.
+- Live Gemini commentary and moderation still need verification with a configured provider account. Local fallback behavior is available.
