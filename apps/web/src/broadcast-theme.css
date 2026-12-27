@@ -140,3 +140,12 @@ button.previewAction:disabled{opacity:.65}
 .overviewMetrics>div{display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #d3e5df;background:#fff;border-radius:12px}
 .overviewMetrics span,.adminOverview small{font-size:13px;color:#506973}
 .overviewMetrics strong{font-size:22px;color:#176b60}
+
+/* Violet broadcast accents */
+.topbar{background:#24213f;border-bottom-color:#a78bfa}
+.mark{background:#c4b5fd;color:#29204c;box-shadow:inset 0 -3px 0 #8b74d8}
+.brandLive{color:#c4b5fd}
+.headerSignal{background:#c4b5fd;box-shadow:0 0 0 3px #c4b5fd28}
+.scoreboard{background:radial-gradient(ellipse at 88% 10%,#554782 0,transparent 43%),linear-gradient(155deg,#302852,#1b2039 75%);border-color:#625588;box-shadow:inset 0 1px 0 #c4b5fd4d,0 5px 0 #211d3b,0 19px 32px #30285230}
+.eyebrow,.playerRole{color:#6046a0}
+.sectionNav a:hover,.dashboardToggle:hover{background:#eee8ff}
